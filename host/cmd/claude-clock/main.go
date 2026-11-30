@@ -28,6 +28,8 @@ var version = "dev" // set by the release build: -ldflags "-X main.version=x.y.z
 const (
 	sendTimeout = 1500 * time.Millisecond
 	downFor     = 30 * time.Second // after a failed send, skip sends for a while (clock off / away)
+	sendTries   = 3                // events that must arrive (event.MustArrive): the clock may be busy for a moment
+	retryPause  = 1500 * time.Millisecond
 	limitsEvery = 30 * time.Second
 	githubRepo  = "BolgarMaxym97/claude-code-desk-clock"
 )
@@ -100,11 +102,11 @@ func hook() {
 	defer func() { recover() }() // a hook must never break Claude Code
 	in, _ := io.ReadAll(io.LimitReader(os.Stdin, 1<<20))
 	c, err := cfg.Load()
-	if err != nil || c.URL == "" || recentlyDown() {
+	if err != nil || c.URL == "" {
 		return
 	}
 	e, ok := event.FromHook(in, os.Getenv("CLAUDE_PROJECT_DIR"))
-	if !ok {
+	if !ok || (recentlyDown() && !e.MustArrive()) {
 		return
 	}
 	var h struct {
@@ -202,15 +204,28 @@ func send(_ []string) {
 		job.Event.Now = time.Now().Unix() // when sent, not when the hook ran
 		body, _ = json.Marshal(job.Event)
 	}
-	if clock.Post(c.URL, c.Token, job.Path, body, sendTimeout) == nil {
-		return
+	tries := 1
+	if job.Event != nil && job.Event.MustArrive() {
+		tries = sendTries
 	}
-	markDown()
-	if c.Host != "" { // the clock may have a new IP address: look it up by name and remember it
-		if u := relocate(c); u != "" && clock.Post(u, c.Token, job.Path, body, sendTimeout) == nil {
-			c.URL = u
-			cfg.Save(c)
-			os.Remove(cfg.File("down.stamp"))
+	for i := 0; i < tries; i++ {
+		if i > 0 {
+			time.Sleep(retryPause) // a detached child: nobody waits for it
+		}
+		if clock.Post(c.URL, c.Token, job.Path, body, sendTimeout) == nil {
+			if i > 0 {
+				os.Remove(cfg.File("down.stamp"))
+			}
+			return
+		}
+		markDown()
+		if c.Host != "" { // the clock may have a new IP address: look it up by name and remember it
+			if u := relocate(c); u != "" && clock.Post(u, c.Token, job.Path, body, sendTimeout) == nil {
+				c.URL = u
+				cfg.Save(c)
+				os.Remove(cfg.File("down.stamp"))
+				return
+			}
 		}
 	}
 }

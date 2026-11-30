@@ -67,6 +67,14 @@ void test_posttooluse_keeps_working_after_permission() {
     TEST_ASSERT_EQUAL(int(SState::Working), int(m.find("s1")->state));
 }
 
+void test_late_posttooluse_does_not_revive_finished_session() {
+    Model m;
+    m.onEvent(ev("s1", Ev::PreToolUse, "Bash", "sleep 1"), 1000);
+    m.onEvent(ev("s1", Ev::Stop), 2000);
+    m.onEvent(ev("s1", Ev::PostToolUse, "Bash", "sleep 1"), 2100);  // sent before Stop, arrived after it
+    TEST_ASSERT_EQUAL(int(SState::Idle), int(m.find("s1")->state));
+}
+
 void test_idle_session_expires_after_30min() {
     Model m;
     m.onEvent(ev("s1", Ev::SessionStart), 0);
@@ -561,6 +569,7 @@ int main() {
     RUN_TEST(test_unknown_event_is_noop);
     RUN_TEST(test_event_state_mapping);
     RUN_TEST(test_posttooluse_keeps_working_after_permission);
+    RUN_TEST(test_late_posttooluse_does_not_revive_finished_session);
     RUN_TEST(test_idle_session_expires_after_30min);
     RUN_TEST(test_busy_session_survives_90min_expires_after_2h);
     RUN_TEST(test_session_end_removes);

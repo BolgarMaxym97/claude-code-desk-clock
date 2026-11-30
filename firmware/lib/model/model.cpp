@@ -129,7 +129,8 @@ void Model::onEvent(const EventIn &e, uint32_t nowMs) {
                                               : ok && ("," + e.kinds + ",").find(",commit,") != std::string::npos;
                 if (commit) commits_++;  // "today with Claude": counted even when a push wins the reaction
             }
-            if (s->state != SState::Thinking) setState(SState::Working);
+            // a finished session stays finished: this PostToolUse was sent before Stop and arrived after it
+            if (s->state != SState::Thinking && s->state != SState::Idle) setState(SState::Working);
             break;
         case Ev::SubagentStart: s->agents++; break;
         case Ev::SubagentStop: if (s->agents > 0) s->agents--; break;

@@ -103,3 +103,23 @@ func TestLimits(t *testing.T) {
 		t.Fatalf("API key user, context only: %v %s", ok, b)
 	}
 }
+
+func TestMustArrive(t *testing.T) {
+	cases := []struct {
+		e    Event
+		want bool
+	}{
+		{Event{Event: "Stop"}, true},
+		{Event{Event: "StopFailure"}, true},
+		{Event{Event: "SessionEnd"}, true},
+		{Event{Event: "Notification", Kind: "permission"}, true},
+		{Event{Event: "Notification", Kind: "idle"}, false},
+		{Event{Event: "PreToolUse"}, false},
+		{Event{Event: "PostToolUse"}, false},
+	}
+	for _, c := range cases {
+		if got := c.e.MustArrive(); got != c.want {
+			t.Errorf("%s/%s: %v", c.e.Event, c.e.Kind, got)
+		}
+	}
+}

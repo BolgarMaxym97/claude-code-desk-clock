@@ -74,6 +74,18 @@ func FromHook(stdin []byte, projectDir string) (Event, bool) {
 	return e, true
 }
 
+// MustArrive: events that end a state the clock would otherwise keep showing for hours ("Running" after
+// the answer is done). They are sent even right after a failed send and retried; the rest may be dropped.
+func (e Event) MustArrive() bool {
+	switch e.Event {
+	case "Stop", "StopFailure", "SessionEnd":
+		return true
+	case "Notification":
+		return e.Kind == "permission"
+	}
+	return false
+}
+
 // WantsBranch: the git branch is shown only on these events (cheap, local lookup).
 func WantsBranch(event string) bool { return event == "SessionStart" || event == "UserPromptSubmit" }
 

@@ -59,7 +59,8 @@ go build ./cmd/claude-clock
 
 `claude-clock hook` and `claude-clock statusline` run inside Claude Code on every event. They must return at
 once, print nothing, and never fail. The network request runs in a detached child process (`claude-clock send`).
-After a failed send, further sends are skipped for 30 seconds.
+After a failed send, further sends are skipped for 30 seconds, except events that end a state on the clock
+(`Stop`, `StopFailure`, `SessionEnd`, a permission request): those are always sent and retried up to 3 times.
 
 ## Releases
 

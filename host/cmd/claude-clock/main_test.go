@@ -106,6 +106,53 @@ func TestHookDoesNotWaitForAnUnreachableClock(t *testing.T) {
 	}
 }
 
+func configDir(e []string) string {
+	for _, kv := range e {
+		if strings.HasPrefix(kv, "CLOCK_CONFIG_DIR=") {
+			return strings.TrimPrefix(kv, "CLOCK_CONFIG_DIR=")
+		}
+	}
+	return ""
+}
+
+// one timed-out send (the clock busy with a weather fetch) must not swallow the end of an answer
+func TestStopArrivesRightAfterAFailedSend(t *testing.T) {
+	bin := build(t)
+	s, ch := fakeClock(t)
+	e := env(t, s.URL)
+	os.WriteFile(filepath.Join(configDir(e), "down.stamp"), nil, 0o600)
+	run(t, bin, e, `{"session_id":"s","hook_event_name":"PreToolUse","tool_name":"Bash"}`, "hook")
+	run(t, bin, e, `{"session_id":"s","hook_event_name":"Stop"}`, "hook")
+	if g := wait(t, ch); g.body["event"] != "Stop" {
+		t.Fatal(g.body)
+	}
+}
+
+func TestStopIsRetriedWhenTheClockDoesNotAnswer(t *testing.T) {
+	bin := build(t)
+	ch := make(chan string, 10)
+	n := 0
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n++
+		if n == 1 {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		b, _ := io.ReadAll(r.Body)
+		ch <- string(b)
+	}))
+	t.Cleanup(s.Close)
+	run(t, bin, env(t, s.URL), `{"session_id":"s","hook_event_name":"Stop"}`, "hook")
+	select {
+	case b := <-ch:
+		if !strings.Contains(b, `"event":"Stop"`) {
+			t.Fatal(b)
+		}
+	case <-time.After(6 * time.Second):
+		t.Fatal("Stop was not retried")
+	}
+}
+
 func TestHookWithoutConfigOrWithGarbageExitsQuietly(t *testing.T) {
 	bin := build(t)
 	e := append(os.Environ(), "CLOCK_CONFIG_DIR="+t.TempDir())
