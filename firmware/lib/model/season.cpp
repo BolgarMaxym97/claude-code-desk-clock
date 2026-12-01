@@ -26,11 +26,27 @@ void seasonLayer(Canvas &c, int month, uint32_t t, bool moving) {
             R(c, bx - w, by, w, 5, S_HATW, 2);
             R(c, bx + 2, by, w, 5, S_HATW, 2);
         }
-    } else {  // winter (outside the New Year season, which has its own snow): frost in the corners
-        const int C[4][2] = {{46, 82}, {180, 82}, {46, 140}, {180, 140}};
-        for (auto &k : C)
-            for (int j = 0; j < 6; j++) R(c, k[0] + (j * 7) % 14, k[1] + (j * 5) % 8, 2, 2, S_HATW);
+    } else {  // winter (outside the New Year season, which has its own snow): drift, two snowy firs, a few flakes
+        const int D[5][4] = {{40, 140, 34, 10}, {66, 142, 40, 8}, {98, 141, 46, 9}, {136, 142, 36, 8}, {160, 139, 40, 11}};
+        for (auto &d : D) R(c, d[0], d[1], d[2], d[3], S_HATW, 5);
+        // No garland: the lit tree belongs to the New Year scenery. c = snow cap, g = needles, t = trunk.
+        static const char *const FIR[] = {"....c....", "...cgc...", "..ggggg..", "...cgc...", "..cgggc..", ".ggggggg.",
+                                          "..cgggc..", ".cgggggc.", "ggggggggg", "....t....", "....t...."};
+        const int FX[2] = {47, 167}, FY[2] = {104, 110};
+        for (int f = 0; f < 2; f++)
+            for (int r = 0; r < 11; r++)
+                for (int k = 0; FIR[r][k]; k++) {
+                    char ch = FIR[r][k];
+                    if (ch != '.') R(c, FX[f] + 3 * k, FY[f] + 3 * r, 3, 3, ch == 'g' ? S_F : ch == 'c' ? S_HATW : S_LID);
+                }
         if (moving)
-            for (int i = 0; i < 4; i++) R(c, 50 + (i * 47) % 140, 80 + (t + i * 17) % 60, 2, 2, S_INK);
+            for (int i = 0; i < 4; i++) {
+                int x = 48 + (i * 37) % 144 + int(lroundf(3 * sinf((t + i * 9) / 7.0f)));
+                int y = 80 + int((t * (1 + i % 2) / 2 + i * 23) % 58);
+                if (i % 3 == 0) {  // a small plus reads as a flake after the 1.2x scale; plain dots do not
+                    R(c, x, y + 1, 3, 1, S_HATW);
+                    R(c, x + 1, y, 1, 3, S_HATW);
+                } else R(c, x, y, 2, 2, S_HATW);
+            }
     }
 }
