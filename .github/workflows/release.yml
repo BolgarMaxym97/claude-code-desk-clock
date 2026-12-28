@@ -32,11 +32,15 @@ jobs:
         env:
           PLATFORMIO_BUILD_FLAGS: -DFW_VERSION=\"${{ env.VERSION }}\"
         run: |
-          pio run -e clock
+          pio run -e clock -e ultra
           mkdir -p ../dist
           # the stock clock's update page only accepts files whose name starts with "SDP"
           cp .pio/build/clock/firmware.bin "../dist/SDP_claude-clock-v$VERSION.bin"
           (cd ../dist && sha256sum "SDP_claude-clock-v$VERSION.bin" > "SDP_claude-clock-v$VERSION.bin.sha256")
+          # GeekMagic SmallTV-Ultra, first install. Named .bin (it is gzipped) so browsers don't unpack it, and
+          # without "SDP_": claude-clock update takes the file with that prefix
+          python3 tools/pack-ultra.py .pio/build/ultra/firmware.bin "../dist/Ultra_claude-clock-v$VERSION.bin"
+          (cd ../dist && sha256sum "Ultra_claude-clock-v$VERSION.bin" > "Ultra_claude-clock-v$VERSION.bin.sha256")
 
       - name: claude-clock program
         working-directory: host

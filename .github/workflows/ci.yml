@@ -25,7 +25,9 @@ jobs:
         run: pio test -e native
       - name: Build (no secrets.h, like a release)
         working-directory: firmware
-        run: pio run -e clock
+        run: |
+          pio run -e clock -e ultra
+          python3 tools/pack-ultra.py .pio/build/ultra/firmware.bin /tmp/ultra.bin
 
   host:
     strategy:

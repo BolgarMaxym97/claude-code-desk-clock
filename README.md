@@ -46,7 +46,8 @@ The clock speaks English (default) or Ukrainian: pick it on the Wi-Fi setup page
 
 - **The clock.** Search AliExpress for "smart weather clock ESP8266" or "SmallTV". It is a cube about 5 cm wide with a
   1.54" 240×240 colour screen. It was tested with the version whose stock firmware is called **"SD PRO"**
-  ([details](docs/HARDWARE.md)).
+  ([details](docs/HARDWARE.md)). The **GeekMagic SmallTV-Ultra** has its own file in the release; it is experimental,
+  not yet confirmed on a real clock.
 - **A computer** running Claude Code: macOS, Linux or Windows.
 - **Wi-Fi.** The clock and the computer must be on the same home network (2.4 GHz).
 
@@ -60,6 +61,10 @@ The clock speaks English (default) or Ukrainian: pick it on the Wi-Fi setup page
    Keep the file name: the stock update page only accepts names that start with `SDP`.
 3. On the clock's web page, open the firmware update (OTA) section, choose the file and start the update.
    After about a minute the clock restarts with the new firmware.
+
+**GeekMagic SmallTV-Ultra** (its web page says `Ultra-V9…`): take `Ultra_claude-clock-vX.Y.Z.bin` instead and upload it on
+the clock's firmware update page. The `SDP_…` file fails there with `ERROR[4]: Not Enough Space`. Keep the clock powered
+until it restarts by itself. Photos and settings of the stock firmware may be lost.
 
 If the upload is interrupted, the old firmware stays in place. Just try again.
 

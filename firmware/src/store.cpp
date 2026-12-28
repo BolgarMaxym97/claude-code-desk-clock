@@ -40,8 +40,19 @@ static bool seqOf(const Pair &p, uint32_t addr, uint32_t &seq) {
     return readBlob(p, addr, buf) && decodeBlob(p.magic, buf, p.recMax, p.recMax - 14, seq, payload);
 }
 
+// Our sector, or one we may take over. The SmallTV-Ultra stock file system covers the whole data area, so its leftovers
+// can sit here; that build (env:ultra) erases them once. Afterwards the regular firmware accepts the sectors as well.
+static bool sectorReady(uint32_t addr, const char *magic) {
+    if (sectorOk(addr, magic)) return true;
+#ifdef CLAIM_STORAGE
+    return !readOnly && ESP.flashEraseSector(addr / SEC_SIZE) && sectorOk(addr, magic);
+#else
+    return false;
+#endif
+}
+
 static void beginPair(Pair &p, uint32_t fsStart, uint32_t fsEnd) {
-    p.usable = p.a >= fsStart && p.b + SEC_SIZE <= fsEnd && sectorOk(p.a, p.magic) && sectorOk(p.b, p.magic);
+    p.usable = p.a >= fsStart && p.b + SEC_SIZE <= fsEnd && sectorReady(p.a, p.magic) && sectorReady(p.b, p.magic);
     if (!p.usable) return;
     uint32_t sa = 0, sb = 0;
     bool va = seqOf(p, p.a, sa), vb = seqOf(p, p.b, sb);

@@ -67,7 +67,8 @@ After a failed send, further sends are skipped for 30 seconds, except events tha
 Push a tag such as `v1.0.0`. The release workflow:
 
 1. Runs all tests.
-2. Builds `SDP_claude-clock-v1.0.0.bin` (the stock update page wants the `SDP` prefix) and its `.sha256`.
+2. Builds `SDP_claude-clock-v1.0.0.bin` (the stock update page wants the `SDP` prefix) and its `.sha256`, and
+   `Ultra_claude-clock-v1.0.0.bin` for the SmallTV-Ultra (`pio run -e ultra`, gzipped by `tools/pack-ultra.py`).
 3. Builds `claude-clock` for 6 platforms plus `checksums.txt`.
 4. Publishes them as a GitHub release.
 
