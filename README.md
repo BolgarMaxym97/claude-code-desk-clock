@@ -48,6 +48,8 @@ The clock speaks English (default) or Ukrainian: pick it on the Wi-Fi setup page
   1.54" 240×240 colour screen. It was tested with the version whose stock firmware is called **"SD PRO"**
   ([details](docs/HARDWARE.md)). The **GeekMagic SmallTV-Ultra** has its own file in the release; it is experimental,
   not yet confirmed on a real clock.
+  **Not supported:** clocks whose update page asks for an `SDC2…` file. They look the same but have a different chip
+  (ESP32-C2); see [issue #1](https://github.com/BolgarMaxym97/claude-code-desk-clock/issues/1).
 - **A computer** running Claude Code: macOS, Linux or Windows.
 - **Wi-Fi.** The clock and the computer must be on the same home network (2.4 GHz).
 

@@ -29,6 +29,13 @@ differences are in the stock firmware (checked with Ultra-V9.0.50):
 
 This file is only for the first install. Later updates are the regular ones (`claude-clock update`).
 
+## SDC2 board (not supported)
+
+Some clocks in the same case have an ESP32-C2 (the chip is marked `ESP8684`) instead of the ESP-12F module. Their stock
+update page only accepts files whose name starts with `SDC2`, and their setup Wi-Fi may be called `esp32c2-…`. This
+firmware is built for the ESP8266 and cannot run there. Don't rename a file to get it past the update page.
+Progress: [issue #1](https://github.com/BolgarMaxym97/claude-code-desk-clock/issues/1).
+
 ## Flash layout (what the firmware touches)
 
 The stock firmware uses the "4M2M" layout. This firmware:
