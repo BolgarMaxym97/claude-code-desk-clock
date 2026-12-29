@@ -71,8 +71,26 @@ func TestPairStatusPostUpload(t *testing.T) {
 	if err := Post(s.URL, tok, "/api/event", []byte("{}"), time.Second); err != nil {
 		t.Fatal(err)
 	}
-	if err := Upload(s.URL, tok, []byte("IMAGE"), 5*time.Second); err != nil {
+	if err := Upload(s.URL, tok, "", []byte("IMAGE"), 5*time.Second); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestUploadSendsOriginOnlyToAKnownESP32Board(t *testing.T) {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body)
+		if r.Header.Get("Origin") != "http://"+r.Host { // the ESP32 core answers this with HTTP 200
+			w.Write([]byte("Wrong origin received!"))
+			return
+		}
+		w.Write([]byte("Update Success! Rebooting..."))
+	}))
+	defer s.Close()
+	if err := Upload(s.URL, "t", "sdc2", []byte("IMAGE"), time.Second); err != nil {
+		t.Error(err)
+	}
+	if err := Upload(s.URL, "t", "", []byte("IMAGE"), time.Second); err == nil {
+		t.Error("an ESP32 clock that doesn't name its board took the image")
 	}
 }
 

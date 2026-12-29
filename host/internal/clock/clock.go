@@ -22,6 +22,7 @@ const MDNSName = "claude-clock.local"
 // Status is the part of GET /status this tool uses.
 type Status struct {
 	FW       string `json:"fw"`
+	Board    string `json:"board"` // "" = ESP8266
 	IP       string `json:"ip"`
 	Screen   string `json:"screen"`
 	Time     string `json:"time"`
@@ -140,7 +141,9 @@ func Pair(url, code string) (string, error) {
 }
 
 // Upload sends a firmware image to /update (HTTP basic auth clock:<token>), as the clock's own update page does.
-func Upload(url, token string, image []byte, timeout time.Duration) error {
+// board is Status.Board. The ESP32 update server also wants an Origin header; a clock that doesn't name its board gets
+// none, so an ESP32 clock with early firmware refuses the upload instead of taking an ESP8266 image.
+func Upload(url, token, board string, image []byte, timeout time.Duration) error {
 	var b bytes.Buffer
 	w := multipart.NewWriter(&b)
 	fw, _ := w.CreateFormFile("firmware", "firmware.bin")
@@ -152,6 +155,9 @@ func Upload(url, token string, image []byte, timeout time.Duration) error {
 	}
 	req.Header.Set("Content-Type", w.FormDataContentType())
 	req.SetBasicAuth("clock", token)
+	if board != "" {
+		req.Header.Set("Origin", "http://"+req.URL.Host)
+	}
 	resp, err := (&http.Client{Timeout: timeout}).Do(req)
 	if err != nil {
 		return err

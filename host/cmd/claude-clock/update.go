@@ -23,8 +23,6 @@ type release struct {
 	} `json:"assets"`
 }
 
-const maxImage = 1044464 // OTA slot of the 4M2M layout (firmware must fit below 0x200000 with room to copy)
-
 // update installs firmware over the network: the latest GitHub release (sha256-checked) or a local file.
 func update(args []string) error {
 	c, err := loadPaired()
@@ -35,25 +33,29 @@ func update(args []string) error {
 	if err != nil {
 		return fmt.Errorf("clock not reachable at %s: %v", c.URL, err)
 	}
+	brd, err := boardOf(st.Board)
+	if err != nil {
+		return err
+	}
 	var image []byte
 	var ver string
 	if f, ok := flag(args, "--file"); ok {
 		image, err = os.ReadFile(f)
 		ver = f
 	} else {
-		image, ver, err = latestImage(st.FW, has(args, "--force"))
+		image, ver, err = latestImage(brd, st.FW, has(args, "--force"))
 	}
 	if err != nil || image == nil {
 		return err
 	}
-	if len(image) < 100000 || len(image) > maxImage || image[0] != 0xE9 {
-		return errors.New("this file does not look like clock firmware (ESP8266 image)")
+	if err := brd.check(image); err != nil {
+		return err
 	}
 	if !yes(fmt.Sprintf("Install %s on the clock (now %s)? The screen goes blank for ~30 s.", ver, st.FW), has(args, "--yes")) {
 		return errors.New("aborted")
 	}
 	fmt.Println("Uploading…")
-	if err := clock.Upload(c.URL, c.Token, image, 120*time.Second); err != nil {
+	if err := clock.Upload(c.URL, c.Token, st.Board, image, 120*time.Second); err != nil {
 		return err
 	}
 	fmt.Print("Clock is restarting")
@@ -68,7 +70,7 @@ func update(args []string) error {
 	return errors.New("\nthe clock did not come back yet; check its screen (Wi-Fi setup?) and run `claude-clock status`")
 }
 
-func latestImage(current string, force bool) ([]byte, string, error) {
+func latestImage(brd board, current string, force bool) ([]byte, string, error) {
 	var r release
 	if err := getJSON("https://api.github.com/repos/"+githubRepo+"/releases/latest", &r); err != nil {
 		return nil, "", fmt.Errorf("cannot read the latest release: %v", err)
@@ -81,14 +83,14 @@ func latestImage(current string, force bool) ([]byte, string, error) {
 	var binURL, sumURL string
 	for _, a := range r.Assets {
 		switch {
-		case strings.HasPrefix(a.Name, "SDP_") && strings.HasSuffix(a.Name, ".bin"):
+		case brd.isImage(a.Name):
 			binURL = a.URL
-		case strings.HasPrefix(a.Name, "SDP_") && strings.HasSuffix(a.Name, ".bin.sha256"):
+		case strings.HasSuffix(a.Name, ".sha256") && brd.isImage(strings.TrimSuffix(a.Name, ".sha256")):
 			sumURL = a.URL
 		}
 	}
 	if binURL == "" || sumURL == "" {
-		return nil, "", errors.New("release has no firmware file")
+		return nil, "", fmt.Errorf("the latest release has no firmware for %s", brd.name)
 	}
 	image, err := get(binURL, 4<<20)
 	if err != nil {

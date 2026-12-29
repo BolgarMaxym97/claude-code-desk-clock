@@ -401,8 +401,7 @@ func exePath() (string, error) {
 	if r, err := filepath.EvalSymlinks(exe); err == nil {
 		exe = r
 	}
-	exe = filepath.ToSlash(exe) // forward slashes work in Git Bash and cmd.exe alike
-	return `"` + exe + `"`, nil
+	return programCommand(filepath.ToSlash(exe), runtime.GOOS == "windows", shortDir), nil
 }
 
 func registerHooks(auto bool) error {
