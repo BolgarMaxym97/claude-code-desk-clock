@@ -25,6 +25,21 @@ static bool stableMarked = false;
 bool safeBoot = false;          // crash-loop safe mode: flash records read-only, no outside data; OTA still works
 uint32_t heapMin = UINT32_MAX;  // lowest free heap seen (stability check in /status)
 
+#if defined(ESP32)
+#include <esp_attr.h>
+#include "sdc2_platform.h"
+// The ESP32-C2 has no RTC memory. A .noinit RAM area survives resets, crashes and OTA restarts (not power loss),
+// like the ESP8266 RTC user memory; it holds random bytes after power-on, which the magic checks below reject.
+__NOINIT_ATTR static uint32_t rtcWords[32];  // stands in for ESP8266 RTC slots 64..95
+static void rtcRead(uint32_t slot, uint32_t *dst, size_t n) { memcpy(dst, rtcWords + (slot - 64), n); }
+static void rtcWrite(uint32_t slot, const uint32_t *src, size_t n) { memcpy(rtcWords + (slot - 64), src, n); }
+static int resetReason() { return sdc2::resetReasonEsp8266(); }
+#else
+static void rtcRead(uint32_t slot, uint32_t *dst, size_t n) { ESP.rtcUserMemoryRead(slot, dst, n); }
+static void rtcWrite(uint32_t slot, uint32_t *src, size_t n) { ESP.rtcUserMemoryWrite(slot, src, n); }
+static int resetReason() { return int(ESP.getResetInfoPtr()->reason); }
+#endif
+
 // Crash-loop guard. RTC user memory survives resets (not power loss). Slot 64 (byte 256) is clear of the
 // OTA bootloader command at the start of that memory.
 static const uint32_t RTC_SLOT = 64, RTC_MAGIC = 0xC10CC10C;
@@ -32,17 +47,17 @@ struct RtcGuard { uint32_t magic, count; };
 
 static void bootGuard() {
     RtcGuard g{};
-    ESP.rtcUserMemoryRead(RTC_SLOT, reinterpret_cast<uint32_t *>(&g), sizeof g);
+    rtcRead(RTC_SLOT, reinterpret_cast<uint32_t *>(&g), sizeof g);
     bool valid = g.magic == RTC_MAGIC && g.count < 256;
-    uint8_t n = nextCrashCount(uint8_t(g.count), valid, int(ESP.getResetInfoPtr()->reason));
+    uint8_t n = nextCrashCount(uint8_t(g.count), valid, resetReason());
     safeBoot = safeMode(n);
     g = RtcGuard{RTC_MAGIC, n};
-    ESP.rtcUserMemoryWrite(RTC_SLOT, reinterpret_cast<uint32_t *>(&g), sizeof g);
+    rtcWrite(RTC_SLOT, reinterpret_cast<uint32_t *>(&g), sizeof g);
 }
 
 static void markStable() {  // 60 s without a crash -> reset the counter
     RtcGuard g{RTC_MAGIC, 0};
-    ESP.rtcUserMemoryWrite(RTC_SLOT, reinterpret_cast<uint32_t *>(&g), sizeof g);
+    rtcWrite(RTC_SLOT, reinterpret_cast<uint32_t *>(&g), sizeof g);
     stableMarked = true;
 }
 
@@ -63,7 +78,7 @@ static uint32_t todayCheck(const TodaySnap &t) { return TODAY_MAGIC ^ uint32_t(t
 
 static void restoreToday() {
     RtcToday r{};
-    ESP.rtcUserMemoryRead(RTC_TODAY, reinterpret_cast<uint32_t *>(&r), sizeof r);
+    rtcRead(RTC_TODAY, reinterpret_cast<uint32_t *>(&r), sizeof r);
     TodaySnap t{-1, 0, 0, 0};
     int d, a, c;
     uint32_t b;
@@ -90,7 +105,7 @@ static void feedToday(const LocalTime &lt, uint32_t now) {
     if (memcmp(&t, &rtc, sizeof t)) {
         rtc = t;
         RtcToday r{TODAY_MAGIC, t, todayCheck(t)};
-        ESP.rtcUserMemoryWrite(RTC_TODAY, reinterpret_cast<uint32_t *>(&r), sizeof r);
+        rtcWrite(RTC_TODAY, reinterpret_cast<uint32_t *>(&r), sizeof r);
     }
     if (now - lastFlash >= TODAY_FLASH_MS) {
         lastFlash = now;

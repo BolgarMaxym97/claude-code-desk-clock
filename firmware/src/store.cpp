@@ -1,6 +1,75 @@
 #include "store.h"
 #include "rawstore.h"
 
+#if defined(ESP32)
+// SDC2 port: the same records (magic, seq, length, CRC; see rawstore.h and settings.h) kept as NVS blobs instead of
+// raw flash sectors. NVS is wear-levelled and power-cut safe (a write completes or the old value stays), and it is
+// its own partition, so the stock data partition (0x190000..) is never touched. Read-only mode never writes.
+#include <Preferences.h>
+
+static Preferences prefs;
+static bool opened = false, readOnly = false;
+static uint32_t wifiSeq = 0, confSeq = 0;
+static const char *const NS = "clock", *const K_WIFI = "wifi", *const K_CONF = "conf";
+
+static bool readKey(const char *key, std::vector<uint8_t> &buf) {
+    size_t n = opened ? prefs.getBytesLength(key) : 0;
+    if (n == 0 || n > SETTINGS_REC_MAX) return false;
+    buf.resize(n);
+    return prefs.getBytes(key, buf.data(), n) == n;
+}
+
+static bool writeKey(const char *key, const std::vector<uint8_t> &bytes) {  // write, then verify by read-back
+    if (!opened || readOnly || bytes.empty() || bytes.size() > SETTINGS_REC_MAX) return false;
+    if (prefs.putBytes(key, bytes.data(), bytes.size()) != bytes.size()) return false;
+    std::vector<uint8_t> back;
+    return readKey(key, back) && back == bytes;
+}
+
+bool storeBegin(bool ro) {
+    readOnly = ro;
+    opened = prefs.begin(NS, false);  // a read-only open fails while the namespace does not exist yet
+    std::vector<uint8_t> b;
+    StoreRec r;
+    if (readKey(K_WIFI, b) && decodeRec(b.data(), b.size(), r)) wifiSeq = r.seq;
+    Settings s;
+    uint32_t seq;
+    if (readKey(K_CONF, b) && decodeSettingsRec(b.data(), b.size(), seq, s)) confSeq = seq;
+    return opened;
+}
+
+bool storeOk() { return opened; }
+bool storeSettingsOk() { return opened; }
+
+bool storeLoad(String &ssid, String &pass) {
+    std::vector<uint8_t> b;
+    StoreRec r;
+    if (!readKey(K_WIFI, b) || !decodeRec(b.data(), b.size(), r)) return false;
+    ssid = r.ssid.c_str();
+    pass = r.pass.c_str();
+    return true;
+}
+
+bool storeSave(const String &ssid, const String &pass) {
+    if (!writeKey(K_WIFI, encodeRec(StoreRec{wifiSeq + 1, ssid.c_str(), pass.c_str()}))) return false;
+    wifiSeq++;
+    return true;
+}
+
+bool storeLoadSettings(Settings &s) {
+    std::vector<uint8_t> b;
+    uint32_t seq;
+    return readKey(K_CONF, b) && decodeSettingsRec(b.data(), b.size(), seq, s);
+}
+
+bool storeSaveSettings(const Settings &s) {
+    if (!writeKey(K_CONF, encodeSettingsRec(confSeq + 1, s))) return false;
+    confSeq++;
+    return true;
+}
+
+#else  // ESP8266: raw A/B records in flash sectors
+
 // Sectors at the very end of the stock data area (0x200000..0x3FA000). The stock firmware keeps raw images at
 // its start; 0x3F0000..0x3F9FFF were verified erased on the device. Bootloader, firmware, EEPROM (0x3FA000) and
 // SDK sectors are never touched.
@@ -110,3 +179,5 @@ bool storeLoadSettings(Settings &s) {
 }
 
 bool storeSaveSettings(const Settings &s) { return writePair(conf, encodeSettingsRec(conf.seq + 1, s)); }
+
+#endif  // ESP8266

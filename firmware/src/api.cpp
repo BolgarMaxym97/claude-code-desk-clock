@@ -17,6 +17,16 @@
 
 extern bool safeBoot;
 extern uint32_t heapMin;
+
+#if defined(ESP32)
+#include <esp_ota_ops.h>
+#include "sdc2_platform.h"
+// SDC2: settings live in NVS, not in raw flash sectors; report the running and next OTA slots instead.
+static String fsDiag() {
+    const esp_partition_t *run = esp_ota_get_running_partition(), *next = esp_ota_get_next_update_partition(nullptr);
+    return String("nvs settings; running=") + (run ? run->label : "?") + " next=" + (next ? next->label : "?");
+}
+#else
 extern "C" uint32_t _FS_start, _FS_end, _FS_block, _FS_page;
 
 // Read-only peek at the filesystem area (superblock magic / block size) for diagnostics.
@@ -41,6 +51,7 @@ static String fsDiag() {
     }
     return o;
 }
+#endif
 
 static ESP8266WebServer *srv;
 static Model *mdl;
@@ -110,9 +121,16 @@ static void handleStatus() {
     uint32_t heap = ESP.getFreeHeap();  // measured mid-request: the loop never sees this dip
     heapMin = min<uint32_t>(heapMin, heap);
     doc["heap"] = heap;
+#if defined(ESP32)
+    doc["board"] = "sdc2";  // claude-clock update picks the firmware by it (none = ESP8266)
+    doc["maxblock"] = sdc2::maxFreeBlock();
+    doc["heapmin"] = heapMin;
+    doc["reset"] = sdc2::resetReasonText();  // why the clock last restarted (stability check)
+#else
     doc["maxblock"] = ESP.getMaxFreeBlockSize();
     doc["heapmin"] = heapMin;
     doc["reset"] = ESP.getResetReason();  // why the clock last restarted (stability check)
+#endif
     doc["uptime"] = millis() / 1000;
     doc["sessions"] = mdl->count();
     doc["busy"] = mdl->busyCount();
@@ -306,7 +324,9 @@ static void handleScenes() {
 void apiBegin(ESP8266WebServer &server, Model &model) {
     srv = &server;
     mdl = &model;
+#if !defined(ESP32)
     server.collectHeaders("X-Clock-Token");
+#endif
     server.on("/api/event", HTTP_POST, handleEvent);
     server.on("/api/limits", HTTP_POST, handleLimits);
     server.on("/status", HTTP_GET, handleStatus);
@@ -343,4 +363,10 @@ void apiBegin(ESP8266WebServer &server, Model &model) {
         webuiPage();
     });
     updater.setup(&server, "/update", "clock", deviceToken());
+#if defined(ESP32)
+    // ESP32 WebServer: each collectHeaders() replaces the list, and HTTPUpdateServer::setup() sets {Origin, Host}
+    // for its CSRF check. Collect ours here, after it, and keep its two. Nothing may call collectHeaders() later.
+    static const char *HEADERS[] = {"X-Clock-Token", "Origin", "Host"};
+    server.collectHeaders(HEADERS, 3);
+#endif
 }

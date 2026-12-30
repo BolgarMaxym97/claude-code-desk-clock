@@ -7,6 +7,10 @@
 #include "device.h"
 #include "store.h"
 #include "wifisetup.h"
+#if defined(ESP32)
+#include <esp_wifi.h>
+#include "sdc2_platform.h"
+#endif
 
 const char *AP_SSID = "Claude-Clock";
 static const IPAddress AP_IP(192, 168, 4, 1);
@@ -50,7 +54,11 @@ static void beginStatic() {
 #endif
 }
 
+#if defined(ESP32)
+static void beginDhcp() { WiFi.config(IPAddress(), IPAddress(), IPAddress()); }  // all zero -> DHCP
+#else
 static void beginDhcp() { WiFi.config(0U, 0U, 0U); }
+#endif
 
 static bool hasBuiltin() { return WIFI_SSID[0] != 0; }
 
@@ -103,7 +111,11 @@ static void leaveSetup() {
 }
 
 void netBegin() {
+#if defined(ESP32)
+    apPass = apPassword(sdc2::chipId(), deviceToken()).c_str();
+#else
     apPass = apPassword(ESP.getChipId(), deviceToken()).c_str();
+#endif
     hasSaved = storeLoad(savedSsid, savedPass);
     WiFi.persistent(false);            // never write SDK config sectors
     WiFi.mode(WIFI_OFF);               // clean radio state after OTA / soft reset
@@ -111,8 +123,13 @@ void netBegin() {
     WiFi.mode(WIFI_STA);               // STA only: a permanent softAP breaks reconnects
     // 802.11g: several routers (many ASUS models) ignore the ESP8266's DHCP requests in 802.11n mode, most often
     // right after a soft reset (OTA) - esp8266/Arduino#8299. 54 Mbit/s is plenty for the clock.
+#if defined(ESP32)
+    esp_wifi_set_protocol(WIFI_IF_STA, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G);
+    WiFi.setSleep(false);
+#else
     WiFi.setPhyMode(WIFI_PHY_MODE_11G);
     WiFi.setSleepMode(WIFI_NONE_SLEEP);
+#endif
     WiFi.setAutoReconnect(true);
     WiFi.hostname("claude-clock");
     begin();
@@ -172,7 +189,9 @@ static void tickTest(uint32_t now) {
 }
 
 void netTick(uint32_t now) {
+#if !defined(ESP32)  // ESP32 mDNS runs in its own task
     if (mdnsUp) MDNS.update();
+#endif
     if (apOn) dns.processNextRequest();
     if (scanBusy) { int n = WiFi.scanComplete(); if (n >= 0) { copyScan(n); scanBusy = false; } else if (n == WIFI_SCAN_FAILED) scanBusy = false; }
     if (testState == TEST_RUNNING) { tickTest(now); return; }
@@ -182,7 +201,11 @@ void netTick(uint32_t now) {
         if (!wasConnected) {
             wasConnected = true;
             policy.onConnected();
+#if defined(ESP32)
+            configTzTime(deviceTz(), "pool.ntp.org", "time.google.com");  // resync on every (re)connect
+#else
             configTime(deviceTz(), "pool.ntp.org", "time.google.com");  // resync on every (re)connect
+#endif
             if (!mdnsUp && MDNS.begin("claude-clock")) { MDNS.addService("http", "tcp", 80); mdnsUp = true; }
         }
         bool linger = (testState == TEST_OK || testState == TEST_OK_UNSAVED) && now - okAt < OK_LINGER_MS;

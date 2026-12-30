@@ -11,7 +11,12 @@ static Settings cur;
 static bool saved = false;
 static PairWindow pair;
 
+#if defined(ESP32)
+#include "sdc2_platform.h"
+static uint32_t hwRandom() { return sdc2::random32() ^ (micros() * 2654435761u); }  // hardware RNG (+ timing jitter)
+#else
 static uint32_t hwRandom() { return ESP.random() ^ (micros() * 2654435761u); }  // hardware RNG (+ timing jitter)
+#endif
 
 static void applyLang() {
     Lang l = Lang::En;

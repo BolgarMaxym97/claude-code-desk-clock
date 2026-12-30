@@ -29,12 +29,36 @@ differences are in the stock firmware (checked with Ultra-V9.0.50):
 
 This file is only for the first install. Later updates are the regular ones (`claude-clock update`).
 
-## SDC2 board (not supported)
+## SDC2 board (in testing)
 
 Some clocks in the same case have an ESP32-C2 (the chip is marked `ESP8684`) instead of the ESP-12F module. Their stock
-update page only accepts files whose name starts with `SDC2`, and their setup Wi-Fi may be called `esp32c2-…`. This
-firmware is built for the ESP8266 and cannot run there. Don't rename a file to get it past the update page.
-Progress: [issue #1](https://github.com/BolgarMaxym97/claude-code-desk-clock/issues/1).
+update page only accepts files whose name starts with `SDC2`, and their setup Wi-Fi may be called `esp32c2-…`. The
+release files are built for the ESP8266 and cannot run there. Don't rename a file to get it past the update page.
+
+[garmck](https://github.com/garmck) ported the firmware to this board (`pio run -e sdc2`), and it runs on their clock.
+It is not in the releases yet: updating over Wi-Fi still has to be tested
+([issue #1](https://github.com/BolgarMaxym97/claude-code-desk-clock/issues/1)).
+
+| Part | Detail |
+|---|---|
+| MCU | ESP8684H (ESP32-C2), 4 MB flash inside, 26 MHz crystal |
+| Screen | the same ST7789; MOSI 2, SCLK 1, DC 0, RST 3, SPI mode 3 |
+| Backlight | GPIO 5, active-low PWM |
+| USB | Power only |
+
+The stock update slots are 768 KB and this firmware is about 1.5 MB, so the first install needs a **3.3 V** USB-serial
+adapter and the 6 holes on the back, labelled `TX TX 3V3 E 9 G`:
+
+1. Connect the first `TX` (it is the chip's RX) to the adapter's TX, the second `TX` to its RX, and `G` to GND. Leave
+   `3V3` unconnected and power the clock from USB-C.
+2. Hold `9` to `G`, touch `E` to `G` for a moment, then release `9`: the chip is in download mode.
+3. Back up the stock firmware, it is the only way back. The file has your Wi-Fi password, so don't share it.
+   `esptool --chip esp32c2 --port <port> read-flash 0 0x400000 stock_sdc2.bin`
+4. Enter download mode again and write the clean-install image:
+   `esptool --chip esp32c2 --port <port> write-flash 0 firmware.factory.bin`
+
+It replaces the partition table and clears the stock Wi-Fi settings. This firmware then keeps its Wi-Fi and settings in
+the `nvs` partition.
 
 ## Flash layout (what the firmware touches)
 

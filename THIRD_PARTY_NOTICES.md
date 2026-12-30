@@ -10,6 +10,7 @@ The firmware embeds or links the following. Each keeps its own license.
 | [ArduinoJson](https://github.com/bblanchon/ArduinoJson) (Benoit Blanchon) | JSON | MIT |
 | [QRCode](https://github.com/ricmoo/QRCode) (Richard Moore) | Wi-Fi setup QR code | MIT |
 | [ESP8266 Arduino core](https://github.com/esp8266/Arduino) | Framework, Wi-Fi, web server, OTA | LGPL 2.1 (libraries), see the project |
+| [Arduino-ESP32 core](https://github.com/espressif/arduino-esp32) via [pioarduino](https://github.com/pioarduino/platform-espressif32) | SDC2 build: framework, Wi-Fi, web server, OTA | LGPL 2.1 (core), Apache 2.0 (ESP-IDF) |
 
 The `claude-clock` host program uses only the Go standard library (BSD-3-Clause).
 

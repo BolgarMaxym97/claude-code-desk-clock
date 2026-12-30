@@ -3,6 +3,14 @@ firmware/include/secrets.h
 
 # build output
 firmware/.pio/
+# made by the sdc2 build
+firmware/managed_components/
+firmware/.dummy/
+firmware/dependencies.lock
+firmware/sdkconfig.*
+firmware/CMakeLists.txt
+firmware/src/CMakeLists.txt
+firmware/src/idf_component.yml
 host/claude-clock
 host/claude-clock.exe
 dist/

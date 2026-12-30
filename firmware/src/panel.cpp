@@ -10,7 +10,9 @@ static void cmd(TFT_eSPI &tft, uint8_t c, std::initializer_list<uint8_t> data) {
 
 void panelInit(TFT_eSPI &tft) {
     pinMode(BL_PIN, OUTPUT);
+#if !defined(ESP32)  // ESP32 analogWrite is 8-bit (0..255) by default
     analogWriteRange(255);
+#endif
     setBrightness(80);
     tft.init();
     cmd(tft, 0x01, {});  // SWRESET -> panel defaults, then our own values

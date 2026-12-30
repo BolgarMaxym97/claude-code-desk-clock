@@ -29,6 +29,31 @@ jobs:
           pio run -e clock -e ultra
           python3 tools/pack-ultra.py .pio/build/ultra/firmware.bin /tmp/ultra.bin
 
+  # SDC2 board (ESP32-C2): the first build is slow, it also rebuilds the Arduino libraries
+  sdc2:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-sdc2-${{ hashFiles('firmware/platformio.ini') }}
+      - run: pip install platformio
+      - name: Build
+        working-directory: firmware
+        env:
+          PLATFORMIO_BUILD_FLAGS: -DFW_VERSION=\"sdc2-${{ github.run_number }}\"
+        run: pio run -e sdc2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdc2-test-firmware
+          path: |
+            firmware/.pio/build/sdc2/firmware.bin
+            firmware/.pio/build/sdc2/firmware.factory.bin
+
   host:
     strategy:
       matrix:

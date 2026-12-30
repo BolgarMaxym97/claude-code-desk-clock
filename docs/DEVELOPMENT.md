@@ -18,6 +18,9 @@ cd firmware
 ./tools/build.sh   # -> .pio/build/clock/firmware.bin
 ```
 
+`pio run -e sdc2` builds for the SDC2 board (ESP32-C2, port by garmck). `sdc2/compat` maps the ESP8266 headers to the ESP32
+core, the rest is under `#if defined(ESP32)`. It needs Git on the PATH, and the first build takes a few minutes.
+
 With PlatformIO installed natively: `pio test -e native` and `pio run -e clock`.
 
 Install your build on a paired clock: `claude-clock update --file .pio/build/clock/firmware.bin`.

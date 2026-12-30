@@ -13,6 +13,12 @@
 #include "wifisetup.h"
 #include "scenetitles.h"
 #include "device.h"
+#if defined(ESP32)
+#include "sdc2_platform.h"
+static uint32_t rand32() { return sdc2::random32(); }
+#else
+static uint32_t rand32() { return ESP.random(); }
+#endif
 
 extern bool safeBoot;
 static TFT_eSprite stage(&tft);  // 4-bit palette stage between the gauges for the idle mascot
@@ -66,7 +72,7 @@ void screensBegin() {
     stage.setColorDepth(4);
     stage.createSprite(lay::CR - lay::CL, STAGE_H);
     stage.createPalette(PALETTE, 16);
-    idle = IdleDirector(ESP.random());
+    idle = IdleDirector(rand32());
 }
 
 // ---------- formatting ----------
@@ -923,7 +929,7 @@ static void drawWorkScene(const Model &m, const View &v, const LocalTime &lt, ui
     }
     w.morning = greetMorning;
     String k = String(int(v.screen)) + "|" + int(w.state) + "|" + w.tool;
-    if (k != key) { key = k; variant = ESP.random(); }  // unknown tools: a new random look per step
+    if (k != key) { key = k; variant = rand32(); }  // unknown tools: a new random look per step
     w.variant = variant;
     int pick = pickWorkScene(w);
     if (pick != idx) { idx = pick; start = it; }
